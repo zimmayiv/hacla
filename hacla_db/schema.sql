@@ -22,7 +22,22 @@ CREATE TABLE sites (
 CREATE TABLE entities (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, parent_id TEXT REFERENCES entities(id), governance TEXT, source_id TEXT REFERENCES sources(id), page INTEGER, quote TEXT, evidence TEXT);
 CREATE TABLE entity_reconciliation (entity_id TEXT PRIMARY KEY REFERENCES entities(id), published_properties INTEGER, published_units INTEGER, db_properties INTEGER, db_units INTEGER);
 CREATE TABLE roles (id INTEGER PRIMARY KEY, holding_id TEXT NOT NULL REFERENCES holdings(id), entity_id TEXT REFERENCES entities(id), entity_name TEXT NOT NULL, role TEXT NOT NULL, note TEXT, source_id TEXT NOT NULL REFERENCES sources(id), page INTEGER, quote TEXT, evidence TEXT NOT NULL);
-CREATE TABLE financing (id INTEGER PRIMARY KEY, label TEXT NOT NULL, kind TEXT NOT NULL, provider TEXT, amount REAL, phase TEXT, stack TEXT, date TEXT, rate TEXT, maturity TEXT, status TEXT, is_portfolio INTEGER NOT NULL DEFAULT 0, note TEXT, source_id TEXT NOT NULL REFERENCES sources(id), page INTEGER, quote TEXT, evidence TEXT NOT NULL);
+-- A capital stack is one published sources-and-uses table: the sources that fund a defined set of uses, summing to the same total.
+-- phase: acquisition | construction | permanent. status: closed (settlement figures) | projected (pre-closing estimate).
+-- scope: set when the table covers less than the whole transaction (e.g. purchase price only).
+CREATE TABLE capital_stacks (
+  id TEXT PRIMARY KEY, label TEXT NOT NULL, phase TEXT NOT NULL CHECK (phase IN ('acquisition','construction','permanent')),
+  status TEXT NOT NULL CHECK (status IN ('closed','projected')), as_of TEXT, total REAL NOT NULL, uses_total REAL, scope TEXT, note TEXT, ctcac_app TEXT,
+  source_id TEXT NOT NULL REFERENCES sources(id), page INTEGER, quote TEXT, evidence TEXT NOT NULL
+);
+CREATE TABLE stack_holdings (stack_id TEXT NOT NULL REFERENCES capital_stacks(id), holding_id TEXT NOT NULL REFERENCES holdings(id), PRIMARY KEY (stack_id, holding_id));
+-- side 'source': kind is a funding type (senior_debt, public_funds, ...). side 'use': kind is a cost category (acquisition, hard_costs, ...).
+CREATE TABLE stack_lines (id INTEGER PRIMARY KEY, stack_id TEXT NOT NULL REFERENCES capital_stacks(id), side TEXT NOT NULL CHECK (side IN ('source','use')), position INTEGER NOT NULL, label TEXT NOT NULL, kind TEXT NOT NULL, provider TEXT, amount REAL NOT NULL, note TEXT);
+CREATE INDEX idx_stack_lines ON stack_lines(stack_id);
+-- Financial records that are not a capital stack and must not be summed into one.
+-- record: instrument (a loan, bond or grant documented as made) | award (a conditional or program-level award) | price (a transaction price)
+--         | authorization (a board or council ceiling, "up to") | facility (portfolio-wide, not tied to named properties)
+CREATE TABLE financing (id INTEGER PRIMARY KEY, record TEXT NOT NULL CHECK (record IN ('instrument','award','price','authorization','facility')), label TEXT NOT NULL, kind TEXT NOT NULL, provider TEXT, amount REAL, date TEXT, rate TEXT, maturity TEXT, status TEXT, is_portfolio INTEGER NOT NULL DEFAULT 0, note TEXT, source_id TEXT NOT NULL REFERENCES sources(id), page INTEGER, quote TEXT, evidence TEXT NOT NULL);
 CREATE TABLE financing_holdings (financing_id INTEGER NOT NULL REFERENCES financing(id), holding_id TEXT NOT NULL REFERENCES holdings(id), PRIMARY KEY (financing_id, holding_id));
 CREATE TABLE ctcac_reports (app TEXT PRIMARY KEY, holding_id TEXT NOT NULL REFERENCES holdings(id), report_date TEXT, permanent_total REAL, permanent_sum REAL, source_id TEXT REFERENCES sources(id));
 CREATE TABLE ami_restrictions (id INTEGER PRIMARY KEY, holding_id TEXT NOT NULL REFERENCES holdings(id), ami_pct INTEGER NOT NULL, units INTEGER, restriction_type TEXT NOT NULL, note TEXT, source_id TEXT NOT NULL REFERENCES sources(id), page INTEGER, quote TEXT, evidence TEXT NOT NULL);

@@ -19,13 +19,35 @@
 </dl></section>
 <section><h2>Sources for this holding</h2><ul class="sources">{% for s in h.sources %}<li><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.title }}</a><span class="sub"> {{ s.date or '' }} · {{ s.facts }} fact{{ 's' if s.facts != 1 }}</span></li>{% endfor %}</ul></section>
 </div>
+{% macro line_label(ln) %}{{ ln.label }}{% if ln.provider and ln.provider != ln.label %}<div class="sub">{{ ln.provider }}</div>{% endif %}{% if ln.note %}<div class="sub">{{ ln.note }}</div>{% endif %}{% endmacro %}
 <h2>Capital stack</h2>
-{% if h.financing %}{% set stacks = h.financing|map(attribute='stack')|unique|list %}
-<div class="scroll"><table><thead><tr><th>Item</th><th>Type</th><th>Phase</th><th class="num">Amount</th><th>Date</th><th>Terms</th><th>Source</th></tr></thead><tbody>
-{% for f in h.financing %}<tr><td>{{ f.label }}{% if f.provider %}<div class="sub">{{ f.provider }}</div>{% endif %}{% if f.note %}<div class="sub">{{ f.note }}</div>{% endif %}{% if f.n_holdings > 1 %}<span class="tag">Portfolio, {{ f.n_holdings }} properties</span>{% endif %}{% if f.status %} <span class="tag">{{ f.status }}</span>{% endif %}</td><td class="sub">{{ f.kind|label }}</td><td class="sub">{{ f.phase or '' }}{% if f.stack %}<div>{{ f.stack }}</div>{% endif %}</td><td class="num">{{ f.amount|money }}</td><td class="sub">{{ f.date or '' }}</td><td class="sub">{{ f.rate or '' }}{% if f.maturity %} due {{ f.maturity }}{% endif %}</td><td>{{ src(f) }}</td></tr>{% endfor %}
+{% if stack_groups %}<p class="sub">Each table is one sources-and-uses table as the source document publishes it: the sources of funds on the left pay for the uses on the right, and both add up to the same total.</p>
+{% for g in stack_groups %}{% set s = g.stacks[-1] %}
+<article class="stack">
+<h3>{% if g.ctcac_app %}Development budget, CTCAC {{ g.ctcac_app }}{% else %}{{ s.label }}{% endif %} <span class="tag">{{ s.status }}</span>{% if s.as_of %} <span class="sub">{{ 'closed' if s.status == 'closed' else 'report of' }} {{ s.as_of }}</span>{% endif %} {{ src(s) }}</h3>
+{% if s.scope %}<p class="note"><strong>Partial table.</strong> {{ s.scope }}</p>{% endif %}
+<div class="stack-grid">
+<div class="scroll"><table><thead><tr><th>Sources of funds</th><th>Type</th>{% if g.merged %}{% for x in g.stacks %}<th class="num">{{ x.phase|capitalize }}</th>{% endfor %}{% else %}<th class="num">Amount</th><th class="num">Share</th>{% endif %}</tr></thead><tbody>
+{% if g.merged %}{% for r in g.merged %}<tr><td>{{ line_label(r) }}</td><td class="sub">{{ r.kind|label }}</td>{% for a in r.amounts %}<td class="num">{{ a|money if a is not none else '–' }}</td>{% endfor %}</tr>{% endfor %}
+<tr class="total"><td>Total sources</td><td></td>{% for x in g.stacks %}<td class="num">{{ x.sources_sum|money }}</td>{% endfor %}</tr>
+{% else %}{% for ln in s.sources %}<tr><td>{{ line_label(ln) }}</td><td class="sub">{{ ln.kind|label }}</td><td class="num">{{ ln.amount|money }}</td><td class="num sub">{{ ln.share|pct }}</td></tr>{% endfor %}
+<tr class="total"><td>Total sources</td><td></td><td class="num">{{ s.sources_sum|money }}</td><td></td></tr>{% endif %}
 </tbody></table></div>
-{% for r in h.reports %}<p class="sub">{{ r.app }} permanent sources total {{ r.permanent_total|money }}, reconciled to the staff report. {{ src(r) }}</p>{% endfor %}
-{% else %}<p class="note">No property-level financing found in the sources reviewed.</p>{% endif %}
+<div class="scroll"><table><thead><tr><th>Uses of funds</th><th>Category</th><th class="num">Amount</th><th class="num">Share</th></tr></thead><tbody>
+{% for ln in g.uses %}<tr><td>{{ line_label(ln) }}</td><td class="sub">{{ ln.kind|label }}</td><td class="num">{{ ln.amount|money }}</td><td class="num sub">{{ ln.share|pct }}</td></tr>{% endfor %}
+<tr class="total"><td>Total uses</td><td></td><td class="num">{{ g.uses_sum|money }}</td><td></td></tr>
+</tbody></table>
+{% if s.uses_by_kind|length > 1 %}<p class="sub">By category: {% for k in s.uses_by_kind %}{{ k.kind|label }} {{ k.share|pct }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}</div>
+</div>
+<p class="sub">{% if g.merged %}Construction sources carry the project until it converts to permanent financing; both columns fund the same project cost of {{ g.uses_total|money }}.{% elif s.sources_sum == g.uses_sum %}Sources and uses both total {{ s.sources_sum|money }}.{% else %}Sources total {{ s.sources_sum|money }}; uses total {{ g.uses_sum|money }}.{% endif %}{% for x in g.stacks %}{% if x.note %} {{ x.note }}{% endif %}{% if x.n_holdings > 1 %} Shared by {{ x.n_holdings }} properties.{% endif %}{% endfor %}</p>
+</article>{% endfor %}
+{% else %}<p class="note">No published sources-and-uses table was found for this property.{% if h.financing %} Individual amounts that were found are listed under other financial records.{% endif %}</p>{% endif %}
+{% if financing_groups %}<h2>Other financial records</h2>
+<p class="sub">Individual amounts from audits and board reports. They are not a capital stack: each stands on its own, and they should not be added together.</p>
+{% for g in financing_groups %}<h3>{{ g.title }}</h3><p class="sub">{{ g.blurb }}</p>
+<div class="scroll"><table><thead><tr><th>Item</th><th>Type</th><th class="num">Amount</th><th>Date</th><th>Terms</th><th>Source</th></tr></thead><tbody>
+{% for f in g.rows %}<tr><td>{{ f.label }}{% if f.provider %}<div class="sub">{{ f.provider }}</div>{% endif %}{% if f.note %}<div class="sub">{{ f.note }}</div>{% endif %}{% if f.n_holdings > 1 %}<span class="tag">Portfolio, {{ f.n_holdings }} properties</span>{% endif %}{% if f.status and f.status != 'authorized' %} <span class="tag">{{ f.status }}</span>{% endif %}</td><td class="sub">{{ f.kind|label }}</td><td class="num">{{ f.amount|money }}</td><td class="sub">{{ f.date or '' }}</td><td class="sub">{{ f.rate or '' }}{% if f.maturity %} due {{ f.maturity }}{% endif %}</td><td>{{ src(f) }}</td></tr>{% endfor %}
+</tbody></table></div>{% endfor %}{% endif %}
 <div class="grid">
 <section><h2>Income restrictions</h2>
 {% if h.ami %}<table><thead><tr><th class="num">AMI</th><th class="num">Units</th><th>Type</th><th>Source</th></tr></thead><tbody>{% for a in h.ami %}<tr><td class="num">{{ a.ami_pct }}%</td><td class="num">{{ a.units if a.units is not none else '' }}</td><td class="sub">{{ a.restriction_type|label }}{% if a.note %}<div>{{ a.note }}</div>{% endif %}</td><td>{{ src(a) }}</td></tr>{% endfor %}</tbody></table>

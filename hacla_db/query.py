@@ -27,6 +27,25 @@ EVIDENCE_LABELS = {
     "search_excerpt": "From a search excerpt, not checked against the document",
     "inferred": "Inferred, not stated by the source",
 }
+KIND_LABELS = {
+    # capital stack sources
+    "senior_debt": "Senior debt", "bond": "Bonds", "subordinate_debt": "Subordinate debt", "line_of_credit": "Line of credit",
+    "public_funds": "Public soft funds", "grant": "Grant", "hacla_funds": "HACLA funds", "hacla_equity": "HACLA equity", "seller_loan": "Seller loan",
+    "tax_credit_equity": "Tax credit equity", "sponsor_equity": "GP equity", "deferred_fee": "Deferred dev. fee",
+    "deferred_cost": "Deferred costs", "operating_income": "Operating income", "existing_reserves": "Existing reserves",
+    # capital stack uses
+    "acquisition": "Acquisition", "hard_costs": "Hard costs", "soft_costs": "Soft costs", "financing_costs": "Financing costs", "reserves": "Reserves",
+    "developer_fee": "Developer fee", "loan_payoff": "Loan payoff", "loan_assumption": "Loan assumed", "commercial": "Commercial",
+    # other financial records
+    "other": "Other", "acquisition_price": "Purchase price", "public_soft_loan": "Public soft loan", "hacla_loan": "HACLA loan", "conduit_bond": "Conduit bond (HACLA as issuer)",
+}
+RECORD_LABELS = {
+    "instrument": ("Loans, bonds and grants on record", "Debt and grants documented in audits and board reports, at their original or issued amounts."),
+    "award": ("Awards", "Grant awards that were conditional or made at the program level, not allocated to this property."),
+    "price": ("Transaction prices", "What was paid for the property, without the funding behind it."),
+    "authorization": ("Authorizations", "Ceilings approved by the HACLA Board or the City (\"up to\" amounts). Not amounts borrowed or spent."),
+}
+PHASE_ORDER = {"acquisition": 0, "construction": 1, "permanent": 2}
 RELATIONSHIP_LABELS = {
     "public_housing_direct": "Public housing (HACLA-owned)",
     "owned_affiliate": "Owned by HACLA or an instrumentality",
@@ -209,10 +228,11 @@ class HoldingsDB:
         h["events"] = self._with_links(self._all("SELECT * FROM events WHERE holding_id = ? ORDER BY date", hid))
         h["notes"] = self._with_links(self._all("SELECT * FROM notes WHERE holding_id = ?", hid))
         h["issues"] = self._with_links(self._all("SELECT * FROM data_issues WHERE holding_id = ?", hid))
+        h["stacks"] = self._stacks_for(holding_id)
         h["financing"] = self._with_links(self._all(
             """SELECT f.*, (SELECT COUNT(*) FROM financing_holdings x WHERE x.financing_id = f.id) AS n_holdings FROM financing f
                JOIN financing_holdings fh ON fh.financing_id = f.id WHERE fh.holding_id = ?
-               ORDER BY f.stack IS NULL, f.stack DESC, f.phase DESC, f.amount DESC""", hid))
+               ORDER BY CASE f.record WHEN 'instrument' THEN 0 WHEN 'award' THEN 1 WHEN 'price' THEN 2 ELSE 3 END, f.date, f.amount DESC""", hid))
         h["reports"] = self._with_links(self._all("SELECT * FROM ctcac_reports WHERE holding_id = ? ORDER BY app DESC", hid))
         stats = self._all("SELECT * FROM resident_stats WHERE holding_id = ?", hid)
         h["resident_stats"] = self._with_links(stats)[0] if stats else None
@@ -316,7 +336,7 @@ class HoldingsDB:
     def _sources_for(h):
         """Distinct documents behind a holding, most cited first, for the sources panel."""
         seen = {}
-        groups = [[h], h["sites"], h["roles"], h["ami"], h["events"], h["notes"], h["financing"], h["reports"], h["issues"]]
+        groups = [[h], h["sites"], h["roles"], h["ami"], h["events"], h["notes"], h["stacks"], h["financing"], h["reports"], h["issues"]]
         if h["resident_stats"]:
             groups.append([h["resident_stats"]])
         for group in groups:
@@ -348,9 +368,80 @@ class HoldingsDB:
         e["board"] = self.board(entity_id)
         return e
 
-    def capital_stack(self, holding_id, phase="permanent"):
-        """Financing rows for a holding. For LIHTC deals `phase` picks that side of the staff-report table."""
-        return [f for f in (self.holding(holding_id) or {"financing": []})["financing"] if f["phase"] in (phase, None)]
+    def _stacks_for(self, holding_id):
+        """Capital stacks for a holding, oldest first, each with its source and use lines."""
+        stacks = self._with_links(self._all(
+            """SELECT s.*, (SELECT COUNT(*) FROM stack_holdings x WHERE x.stack_id = s.id) AS n_holdings FROM capital_stacks s
+               JOIN stack_holdings sh ON sh.stack_id = s.id WHERE sh.holding_id = ?""", (holding_id,)))
+        stacks.sort(key=lambda s: (s["ctcac_app"] or "", s["as_of"] or "", PHASE_ORDER[s["phase"]]))
+        for s in stacks:
+            lines = self._all("SELECT label, kind, provider, amount, note, side FROM stack_lines WHERE stack_id = ? ORDER BY position", (s["id"],))
+            for side, key in (("source", "sources"), ("use", "uses")):
+                rows = [ln for ln in lines if ln["side"] == side]
+                total = sum(ln["amount"] for ln in rows)
+                for ln in rows:
+                    ln["share"] = ln["amount"] / total if total else None
+                s[key], s[key + "_sum"] = rows, total
+                by_kind = {}
+                for ln in rows:
+                    by_kind[ln["kind"]] = by_kind.get(ln["kind"], 0) + ln["amount"]
+                s[key + "_by_kind"] = sorted(({"kind": k, "amount": v, "share": v / total if total else None} for k, v in by_kind.items()), key=lambda x: -x["amount"])
+        return stacks
+
+    @staticmethod
+    def financing_groups(financing):
+        """Other financial records grouped by what they are, for display."""
+        return [{"record": r, "title": t, "blurb": b, "rows": [f for f in financing if f["record"] == r]}
+                for r, (t, b) in RECORD_LABELS.items() if any(f["record"] == r for f in financing)]
+
+    @staticmethod
+    def stack_groups(stacks):
+        """Display groups: a CTCAC application's construction and permanent stacks share one project budget, so they
+        render as one table with a column per phase. Every other stack is its own group."""
+        groups, by_app = [], {}
+        for s in stacks:
+            if s["ctcac_app"] and s["ctcac_app"] in by_app:
+                by_app[s["ctcac_app"]]["stacks"].append(s)
+                continue
+            g = {"stacks": [s], "ctcac_app": s["ctcac_app"]}
+            groups.append(g)
+            if s["ctcac_app"]:
+                by_app[s["ctcac_app"]] = g
+        for g in groups:
+            g["uses"] = g["stacks"][-1]["uses"]
+            g["uses_sum"] = g["stacks"][-1]["uses_sum"]
+            g["uses_total"] = g["stacks"][-1]["uses_total"]
+            if len(g["stacks"]) > 1:
+                # Align source lines across phases by label (plus repeat count, for labels listed twice). Rows follow the
+                # last (permanent) table's order; a line only in an earlier phase goes right after the row it followed there.
+                n = len(g["stacks"])
+                keyed = []
+                for s in g["stacks"]:
+                    seen, lines = {}, []
+                    for ln in s["sources"]:
+                        seen[ln["label"]] = seen.get(ln["label"], 0) + 1
+                        lines.append(((ln["label"], seen[ln["label"]]), ln))
+                    keyed.append(lines)
+                rows = [{"key": k, "label": ln["label"], "kind": ln["kind"], "note": ln["note"], "provider": ln["provider"], "amounts": [None] * n} for k, ln in keyed[-1]]
+                for i in range(n - 2, -1, -1):
+                    prev = None
+                    for k, ln in keyed[i]:
+                        pos = next((j for j, r in enumerate(rows) if r["key"] == k), None)
+                        if pos is None:
+                            pos = 0 if prev is None else next(j for j, r in enumerate(rows) if r["key"] == prev) + 1
+                            rows.insert(pos, {"key": k, "label": ln["label"], "kind": ln["kind"], "note": ln["note"], "provider": ln["provider"], "amounts": [None] * n})
+                        prev = k
+                for i, lines in enumerate(keyed):
+                    for k, ln in lines:
+                        next(r for r in rows if r["key"] == k)["amounts"][i] = ln["amount"]
+                g["merged"] = rows
+        return groups
+
+    def capital_stack(self, holding_id, phase=None):
+        """Capital stacks (published sources-and-uses tables) for a holding, optionally one phase:
+        acquisition, construction or permanent. Each has 'sources' and 'uses' lines that sum to its total."""
+        h = self.holding(holding_id)
+        return [s for s in (h["stacks"] if h else []) if phase in (None, s["phase"])]
 
     def source(self, source_id):
         rows = self._all("SELECT * FROM sources WHERE id = ?", (source_id,))
@@ -358,7 +449,8 @@ class HoldingsDB:
 
     def sources(self):
         return self._all("""SELECT s.*, (SELECT COUNT(*) FROM holdings WHERE source_id = s.id) + (SELECT COUNT(*) FROM roles WHERE source_id = s.id)
-                            + (SELECT COUNT(*) FROM financing WHERE source_id = s.id) + (SELECT COUNT(*) FROM ami_restrictions WHERE source_id = s.id)
+                            + (SELECT COUNT(*) FROM financing WHERE source_id = s.id) + (SELECT COUNT(*) FROM capital_stacks WHERE source_id = s.id)
+                            + (SELECT COUNT(*) FROM ami_restrictions WHERE source_id = s.id)
                             + (SELECT COUNT(*) FROM events WHERE source_id = s.id) + (SELECT COUNT(*) FROM notes WHERE source_id = s.id)
                             + (SELECT COUNT(*) FROM board_seats WHERE source_id = s.id) AS n_facts
                             FROM sources s ORDER BY s.kind, s.doc_date DESC, s.title""")

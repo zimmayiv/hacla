@@ -206,67 +206,254 @@ ownership:
   - {holding: camino-del-mar, entity: la-cienega, role: non_managing_member_of_agp, source: audit_2024, quote: "non-managing member of Mercy Housing La Cienega, LLC"}
   - {holding: vista-del-mar, entity: la-cienega, role: non_managing_member_of_agp, source: audit_2024, quote: "non-managing member of Vista Del Mar AGP, LLC"}
 
-# financing kinds: acquisition_price | senior_debt | subordinate_debt | public_soft_loan | grant | hacla_loan | hacla_equity | tax_credit_equity | line_of_credit | bond | conduit_bond | deferred_fee | other
+# Capital stacks: each entry transcribes ONE published sources-and-uses table, line for line.
+# A list of amounts found in a report is not a capital stack; those go under `financing` below.
+# The build requires sources and uses each to sum to `total`. With evidence document_text it also requires every line's
+# amount to appear on the stack's page of the source text; document_image tables were read from the rendered page.
+# source kinds: senior_debt | bond | subordinate_debt | line_of_credit | public_funds | grant | hacla_funds | hacla_equity | seller_loan
+#               | tax_credit_equity | sponsor_equity | deferred_fee | deferred_cost | operating_income | existing_reserves | other
+# use kinds:    acquisition | hard_costs | soft_costs | financing_costs | reserves | developer_fee | loan_payoff | loan_assumption | commercial | other
+capital_stacks:
+  - id: emerald-acquisition
+    holdings: [emerald-apartments]
+    label: "Acquisition closing (final settlement statement)"
+    phase: acquisition
+    status: closed
+    as_of: "2025-09-24"
+    total: 52376358
+    source: boc_emerald
+    quote: "Total Payments to Escrow $52,376,358"
+    sources:
+      - {label: "Line of Credit (LOC) Payment", kind: line_of_credit, provider: "City National Bank / CN Financing", amount: 51470000}
+      - {label: "HACLA Funds", kind: hacla_equity, provider: "HACLA Acquisition Fund", amount: 906358, note: "Deposits from the Acquisition Fund (p. 2)."}
+    uses:
+      - {label: "Purchase Price", kind: acquisition, amount: 52271726}
+      - {label: "Closing Costs & Adjustments", kind: soft_costs, amount: 104632}
+  - id: emerald-permanent
+    holdings: [emerald-apartments]
+    label: "Permanent conversion (HUD 223(f) refinancing of the LOC)"
+    phase: permanent
+    status: projected
+    as_of: "2026-05-19"
+    total: 55915561
+    source: boc_emerald
+    quote: "TOTAL SOURCES $55,915,561"
+    note: "Loan size is the lender's underwritten estimate and may be reduced after HUD review; the Board authorized up to $54,000,000. The table labels the 223(f) loan 'Bond Proceeds'. Of the HACLA contribution, $906,358 was already spent at the acquisition closing."
+    sources:
+      - {label: "223f Bond Proceeds", kind: senior_debt, provider: "Lument Real Estate Capital (HUD-insured 223(f) loan)", amount: 53280000}
+      - {label: "Faircloth Transition Fund", kind: hacla_funds, provider: "HACLA Faircloth transition reserve fund", amount: 1247316}
+      - {label: "Owner Capital Contribution (HACLA)", kind: hacla_equity, provider: "HACLA Acquisition Fund", amount: 1388245}
+    uses:
+      - {label: "Project Fund — Acquisition", kind: acquisition, amount: 52271726}
+      - {label: "Project Fund — Improvements", kind: hard_costs, amount: 1160000}
+      - {label: "Title & Recording", kind: soft_costs, amount: 86424}
+      - {label: "Costs of Issuance Fund", kind: financing_costs, amount: 687412}
+      - {label: "Replacement Reserve Fund", kind: reserves, amount: 69300}
+      - {label: "Operating Reserve Fund", kind: reserves, amount: 393383}
+      - {label: "Voucher Transition Fund", kind: reserves, amount: 1247316}
+  - id: clarendon-acquisition
+    holdings: [clarendon-apartments]
+    label: "Acquisition (bond-financed)"
+    phase: acquisition
+    status: projected
+    as_of: "2024-11-14"
+    total: 153357294
+    source: boc_clarendon
+    page: 6
+    evidence: document_image
+    note: "Projected before the bonds were priced; HACLA's contribution was sized as a worst case. The bonds as issued (FY2024 audit) were $88,695,000 senior and $49,800,000 subordinate; see other financial records. Table titled 'Permanent Sources of Funds'."
+    sources:
+      - {label: "Senior Bond Proceeds", kind: bond, provider: "HACLA Series 2024A (loaned to Housing Pathways, Inc.)", amount: 95000000}
+      - {label: "Subordinate Bond Proceeds", kind: bond, provider: "HACLA Series 2024B (loaned to Housing Pathways, Inc.)", amount: 39357294}
+      - {label: "Foundation Loan Proceeds", kind: subordinate_debt, provider: "California Community Foundation", amount: 5000000}
+      - {label: "Owner Capital Contribution", kind: hacla_equity, provider: "HACLA", amount: 14000000}
+    uses:
+      - {label: "Project Fund - Acquisition", kind: acquisition, amount: 141900000}
+      - {label: "Project Fund - Improvements", kind: hard_costs, amount: 611000}
+      - {label: "Costs of Issuance Fund", kind: financing_costs, amount: 2387745}
+      - {label: "Debt Service Reserve Fund", kind: reserves, amount: 5878802}
+      - {label: "Replacement Reserve Fund", kind: reserves, amount: 93750}
+      - {label: "Operating Reserve Fund", kind: reserves, amount: 729024}
+      - {label: "Insurance and Tax Escrow Fund", kind: reserves, amount: 341699}
+      - {label: "Transition Fund", kind: reserves, amount: 1415274}
+  - id: lafayette-acquisition
+    holdings: [lafayette-park]
+    label: "Acquisition"
+    phase: acquisition
+    status: projected
+    as_of: "2024-02-08"
+    total: 43600000
+    source: boc_lafayette
+    quote: "Total $ 23,400,000 $ 19,527,031 $ 672,969 $ 43,600,000"
+    sources:
+      - {label: "Revolving Loan through LOC", kind: line_of_credit, provider: "City National Bank / CN Financing", amount: 23400000}
+      - {label: "CDBG grant proceeds (CIFD service payback loan)", kind: public_funds, provider: "City of Los Angeles CIFD (CDBG)", amount: 19527031, note: "20-year, 0% loan forgiven through service credits (p. 4)."}
+      - {label: "HACLA non-federal cash reserves", kind: hacla_equity, provider: "HACLA", amount: 672969}
+    uses:
+      - {label: "Purchase consideration", kind: acquisition, amount: 43440000}
+      - {label: "Insurance", kind: soft_costs, amount: 120000}
+      - {label: "Escrow and title", kind: soft_costs, amount: 40000}
+  - id: lafayette-permanent
+    holdings: [lafayette-park]
+    label: "Permanent refinancing (estimated at end of year 1)"
+    phase: permanent
+    status: projected
+    as_of: "2024-02-08"
+    total: 42318437
+    source: boc_lafayette
+    page: 6
+    evidence: document_image
+    note: "Table note: CIFD loan principal reduced by 5% at end of year 1 of its 20-year term. The report's text layer also has an earlier version of this table that leaves out the CDBG loan (total $23,767,757). The Board was not asked to approve the refinancing."
+    sources:
+      - {label: "New senior lien debt (bond, agency, or commercial loan)", kind: senior_debt, amount: 20120000}
+      - {label: "CDBG grant proceeds (CIFD service payback loan)", kind: public_funds, provider: "City of Los Angeles CIFD (CDBG)", amount: 18550680}
+      - {label: "HACLA non-federal cash reserves", kind: hacla_equity, provider: "HACLA", amount: 3647757}
+    uses:
+      - {label: "Payoff of Revolving Loan through LOC", kind: loan_payoff, amount: 23400000}
+      - {label: "Assumption of CIFD service payback loan", kind: loan_assumption, amount: 18550680}
+      - {label: "Due diligence inspections", kind: soft_costs, amount: 20000}
+      - {label: "Title and escrow costs", kind: soft_costs, amount: 40000}
+      - {label: "Operating reserve", kind: reserves, amount: 247757}
+      - {label: "Replacement reserve", kind: reserves, amount: 60000}
+  - id: missouri-acquisition
+    holdings: [missouri-ave]
+    label: "Acquisition (funding at purchase closing)"
+    phase: acquisition
+    status: projected
+    as_of: "2025-11-13"
+    total: 17239565
+    source: boc_missouri
+    quote: "Total $ - $ 16,969,865 $ 239,700 $ 30,000 $ 17,239,565"
+    note: "The MHP column is $0 at closing; MHP funds were expected in February 2026 to repay the LOC."
+    sources:
+      - {label: "Revolving Loan (Line of Credit)", kind: line_of_credit, provider: "City National Bank / CN Financing", amount: 16969865}
+      - {label: "HACLA Acquisition Fund", kind: hacla_equity, provider: "HACLA Acquisition Fund", amount: 239700}
+      - {label: "HACLA Unrestricted Funds", kind: hacla_equity, provider: "HACLA Development Services budget", amount: 30000}
+    uses:
+      - {label: "Deposits", kind: acquisition, amount: 100000}
+      - {label: "Balance of Purchase Consideration", kind: acquisition, amount: 16550000}
+      - {label: "Architecture and Furnishings", kind: soft_costs, amount: 78500}
+      - {label: "Due Diligence Inspections", kind: soft_costs, amount: 30000}
+      - {label: "Title, Escrow, Legal, Insurance", kind: soft_costs, amount: 139700}
+      - {label: "Replacement Reserve", kind: reserves, amount: 22000}
+      - {label: "Lease-up Reserve and Marketing", kind: reserves, amount: 319365}
+  - id: missouri-permanent
+    holdings: [missouri-ave]
+    label: "Permanent (funding at senior loan closing)"
+    phase: permanent
+    status: projected
+    as_of: "2025-11-13"
+    total: 19225836
+    source: boc_missouri
+    quote: "Total $ 14,469,866 $ 4,331,250 $ 382,720 $ 42,000 $ 19,225,836"
+    note: "The report's text calls the MHP funds a capital grant; the table labels them a loan. Staff had a Freddie Mac commitment for a loan of up to $5,051,000 (p. 4)."
+    sources:
+      - {label: "MHP Loan (LA Disaster NOFA)", kind: public_funds, provider: "CA HCD Multifamily Housing Program", amount: 14469866}
+      - {label: "Permanent Financing", kind: senior_debt, amount: 4331250}
+      - {label: "HACLA Acquisition Fund", kind: hacla_equity, provider: "HACLA Acquisition Fund", amount: 382720}
+      - {label: "HACLA Unrestricted Funds", kind: hacla_equity, provider: "HACLA Development Services budget", amount: 42000}
+    uses:
+      - {label: "Deposits", kind: acquisition, amount: 100000}
+      - {label: "Balance of Purchase Consideration", kind: acquisition, amount: 16550000}
+      - {label: "Renovation Hard Costs", kind: hard_costs, amount: 989625}
+      - {label: "Permitting", kind: soft_costs, amount: 22200}
+      - {label: "Architecture and Furnishings", kind: soft_costs, amount: 78500}
+      - {label: "Due Diligence Inspections", kind: soft_costs, amount: 30000}
+      - {label: "Title, Escrow, Legal, Insurance", kind: soft_costs, amount: 151700}
+      - {label: "Restore Rebuild Advisory", kind: soft_costs, amount: 12000}
+      - {label: "Financing Costs", kind: financing_costs, amount: 131020}
+      - {label: "UMR Operating Reserve", kind: reserves, amount: 270886}
+      - {label: "Replacement Reserve", kind: reserves, amount: 22000}
+      - {label: "Transition and Rent Reserves", kind: reserves, amount: 548540}
+      - {label: "Lease-up Reserve and Marketing", kind: reserves, amount: 319365}
+  # Homekey 1 & 2 acquisitions: one row each of the purchase-price funding table in the Oct 2023 M.TEBS bond report (p. 4).
+  - &homekey {id: homekey-noho, holdings: [noho-apartments], label: "Acquisition funding (Homekey)", phase: acquisition, status: closed, source: boc_mteb,
+     scope: "Purchase price only, as tabulated in the October 2023 bond report. Closing costs and later improvements are not in this table.",
+     note: "Local match came from line-of-credit borrowings and HACLA non-federal equity (pp. 3-4); those LOC borrowings were later refinanced with the M.TEBS bonds.",
+     total: 21000000, quote: "NoHo Best Western Homekey 1 $21,000,000 $13,061,816 $7,938,184 MTEB 1 70",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 1)", amount: 13061816}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 7938184}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 21000000}]}
+  - {<<: *homekey, id: homekey-orchid, holdings: [the-orchid-suites], total: 16000000, quote: "Orchid Homekey 1 16,000,000 8,000,000 8,000,000 MTEB 1 40",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 1)", amount: 8000000}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 8000000}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 16000000}]}
+  - {<<: *homekey, id: homekey-alvarado, holdings: [alvarado-lakeview-apartments], total: 31000000, quote: "740 Alvarado Homekey 2 31,000,000 19,800,000 11,200,000 MTEB 1 80",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 2)", amount: 19800000}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 11200000}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 31000000}]}
+  - {<<: *homekey, id: homekey-pico, holdings: [pico-square], total: 36500000, quote: "5050 Pico Homekey 2 36,500,000 20,310,538 16,189,462 MTEB 1 79",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 2)", amount: 20310538}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 16189462}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 36500000}]}
+  - {<<: *homekey, id: homekey-brynhurst, holdings: [brynhurst-terrace], total: 17340000, quote: "6521 Brynhurst Homekey 2 17,340,000 11,545,000 5,795,000 MTEB 1 41",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 2)", amount: 11545000}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 5795000}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 17340000}]}
+  - {<<: *homekey, id: homekey-hillhaven, holdings: [hillhaven-terrace], total: 17750000, quote: "10150 Hillhaven Homekey 2 17,750,000 9,285,000 8,465,000 MTEB 2 34",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 2)", amount: 9285000}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 8465000}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 17750000}]}
+  - {<<: *homekey, id: homekey-roscoe, holdings: [laurel-court-apartments], total: 10000000, quote: "14949 Roscoe Homekey 2 10,000,000 7,700,000 2,300,000 MTEB 1 30",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 2)", amount: 7700000}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 2300000}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 10000000}]}
+  - {<<: *homekey, id: homekey-soto, holdings: [the-view-soto], total: 35135000, quote: "1044 N Soto Homekey 2 35,135,000 22,840,000 12,295,000 MTEB 2 85",
+     sources: [{label: "Homekey Capital Grants", kind: grant, provider: "CA HCD Homekey (Round 2)", amount: 22840000}, {label: "Local Match Funding Required", kind: hacla_funds, provider: "HACLA (LOC borrowings and non-federal equity)", amount: 12295000}],
+     uses: [{label: "Purchase Price of Property", kind: acquisition, amount: 35135000}]}
+
+# Financial records that are NOT capital stacks: individual instruments, awards, prices and authorizations. Never summed.
+# record: instrument | award | price | authorization | facility (portfolio-wide, under `facilities`)
+# kinds: acquisition_price | senior_debt | subordinate_debt | public_soft_loan | grant | hacla_loan | hacla_equity | tax_credit_equity | line_of_credit | bond | conduit_bond | deferred_fee | other
 # Multiple 'holdings' means a portfolio facility.
 financing:
-  - {holdings: [rosslyn-lofts], label: "Foreclosure purchase", kind: acquisition_price, amount: 10000000.01, date: "2026-05-21", provider: "HACLA Line of Credit", source: boc_rosslyn, quote: "acquired the Property utilizing HACLA's existing Line of Credit for a purchase price of $10,000,000.01"}
-  - {holdings: [emerald-apartments], label: "Purchase from Olive Investment Group", kind: acquisition_price, amount: 52271726, date: "2025-09-24", source: boc_emerald, quote: "for $52,271,726 on September 24, 2025"}
-  - {holdings: [emerald-apartments], label: "City National LOC draw at closing", kind: line_of_credit, provider: City National Bank, amount: 51470000, date: "2025-09-24", source: boc_emerald, quote: "HACLA used $51,470,000 from the LOC plus $906,358 of the Acquisition"}
-  - {holdings: [emerald-apartments], label: "Acquisition Fund equity at closing", kind: hacla_equity, provider: HACLA Acquisition Fund, amount: 906358, date: "2025-09-24", source: boc_emerald, quote: "HACLA used $51,470,000 from the LOC plus $906,358 of the Acquisition"}
-  - {holdings: [emerald-apartments], label: "HUD 223(f) permanent loan (authorized, up to)", kind: senior_debt, provider: HUD-insured lender, amount: 54000000, date: "2026-05-19", status: authorized, source: boc_emerald, quote: "ENTER INTO A HUD 223(F) LOAN IN AN AMOUNT UP TO $54,000,000"}
-  - {holdings: [emerald-apartments], label: "Acquisition Fund equity (authorized, up to)", kind: hacla_equity, provider: HACLA Acquisition Fund, amount: 4000000, date: "2026-05-19", status: authorized, source: boc_emerald, quote: "up to $4,000,000 in equity from the Acquisition Fund"}
-  - {holdings: [clarendon-apartments], label: "Purchase price", kind: acquisition_price, amount: 141900000, date: "2024-12-23", source: boc_clarendon, quote: "the second addendum adjusted the purchase price to $141,900,000"}
-  - {holdings: [clarendon-apartments], label: "Senior Series 2024A bonds", kind: bond, provider: "HACLA issuer", amount: 88695000, date: "2024-12-01", rate: "3.20%-4.55%", maturity: "2062-12-01", source: audit_2024, quote: "with issuance amounts of $88,695,000 and $49,800,000"}
-  - {holdings: [clarendon-apartments], label: "Subordinate Series 2024B bonds", kind: bond, provider: "HACLA issuer", amount: 49800000, date: "2024-12-01", rate: "6.00%", maturity: "2062-12-01", source: audit_2024, quote: "with issuance amounts of $88,695,000 and $49,800,000"}
-  - {holdings: [clarendon-apartments], label: "California Community Foundation loan", kind: subordinate_debt, provider: California Community Foundation, amount: 5000000, date: "2024-12-01", rate: "1.00%", maturity: "2034-12-01", source: audit_2024, quote: "California Community Foundation issued a $5,000,000 loan"}
-  - {holdings: [clarendon-apartments], label: "HACLA capital contribution (authorized, up to)", kind: hacla_equity, provider: HACLA Acquisition Fund, amount: 14000000, date: "2024-11-14", status: authorized, source: boc_clarendon, quote: "a capital contribution by HACLA of up to $14,000,000"}
-  - {holdings: [lafayette-park], label: "Revolving loan", kind: line_of_credit, provider: City National Bank, amount: 23400000, date: "2024-03-28", source: boc_lafayette, quote: "REVOLVING LOAN OF UP TO $23,400,000"}
-  - {holdings: [lafayette-park], label: "City service payback loan (CDBG)", kind: public_soft_loan, provider: "City of Los Angeles (CDBG)", amount: 19527031, date: "2024-02-01", rate: "0.00%", maturity: "2047-03-05", source: audit_2024, quote: "issued a $19,527,031 loan"}
-  - {holdings: [missouri-ave], label: "Purchase price", kind: acquisition_price, amount: 16650000, date: "2025-08-21", status: contract, source: boc_missouri, quote: "$16,650,000"}
-  - {holdings: [the-maida-apartments], label: "Homekey capital grant", kind: grant, provider: "CA HCD Homekey", amount: 9375000, date: "2023-11-21", source: boc_mclaughlin_sepulveda, quote: "a conditional award of Homekey capital grant funds of $9,375,000"}
-  - {holdings: [the-collection], label: "Homekey capital grant", kind: grant, provider: "CA HCD Homekey", amount: 7000000, date: "2023-11-21", source: boc_mclaughlin_sepulveda, quote: "conditional award of Homekey capital grant funds of $7,000,000 for the McLaughlin Property"}
-  - {holdings: [the-maida-apartments], label: "City Homekey loan (authorized, up to)", kind: public_soft_loan, provider: City of Los Angeles, amount: 11530462, date: "2024-02-08", status: authorized, source: boc_mclaughlin_sepulveda, quote: "up to $11,530,462 for the Sepulveda Property"}
-  - {holdings: [the-collection], label: "City Homekey loan (authorized, up to)", kind: public_soft_loan, provider: City of Los Angeles, amount: 11530462, date: "2024-02-08", status: authorized, source: boc_mclaughlin_sepulveda, quote: "McLaughlin Property and up to $11,530,462"}
-  - {holdings: [noho-apartments], label: "Authorized acquisition price", kind: acquisition_price, amount: 21000000, date: "2020-09-24", status: authorized, source: boc_mteb, quote: "Angeles for $21,000,000 contingent upon grant funding"}
-  - {holdings: [the-orchid-suites], label: "Authorized acquisition price", kind: acquisition_price, amount: 16000000, date: "2020-10-29", status: authorized, source: boc_mteb, quote: "Angeles for $16,000,000 contingent upon grant funding"}
-  - {holdings: [pico-square], label: "Authorized acquisition price", kind: acquisition_price, amount: 36500000, date: "2021-10-28", status: authorized, source: boc_mteb, quote: "for $36,500,000 in response to the HCD Homekey 2 program"}
-  - {holdings: [laurel-court-apartments], label: "Authorized acquisition price", kind: acquisition_price, amount: 10000000, date: "2021-12-16", status: authorized, source: boc_mteb, quote: "Angeles for $10,000,000 in response to the HCD Homekey 2 program"}
-  - {holdings: [alvarado-lakeview-apartments], label: "Authorized acquisition price", kind: acquisition_price, amount: 30750000, date: "2022-01-11", status: authorized, source: boc_mteb, quote: "Los Angeles for $30,750,000 in response to the HCD Homekey 2 program"}
-  - {holdings: [the-view-soto], label: "Authorized acquisition price", kind: acquisition_price, amount: 36125000, date: "2022-01-27", status: authorized, source: boc_mteb, quote: "$36,125,000 in response to the HCD Homekey 2 program"}
-  - {holdings: [hillhaven-terrace], label: "Authorized acquisition price", kind: acquisition_price, amount: 17750000, date: "2022-01-27", status: authorized, source: boc_mteb, quote: "for $17,750,000 in response to the HCD Homekey 2 program"}
-  - {holdings: [brynhurst-terrace], label: "Authorized acquisition price", kind: acquisition_price, amount: 17340000, date: "2022-02-24", status: authorized, source: boc_mteb, quote: "for $17,340,000 in response to the HCD Homekey 2 program"}
-  - {holdings: [the-argent-apartments], label: "Authorized acquisition price (up to)", kind: acquisition_price, amount: 16600000, date: "2021-08-26", status: authorized, source: boc_lomod_west, quote: "for up to $16,600,000"}
-  - {holdings: [noho-apartments, the-orchid-suites, pico-square, laurel-court-apartments, alvarado-lakeview-apartments, the-view-soto, hillhaven-terrace, brynhurst-terrace], label: "M.TEBS Homekey Portfolio bonds, Series 2024A/B/C", kind: bond, provider: "HACLA issuer (M.TEBS)", amount: 71270000, date: "2024-03-01", rate: "4.51%-4.60%", maturity: "2034-04-01", source: audit_2024, quote: "$54,108,000, $5,191,000, and", note: "Portfolio membership from the Oct 2023 authorization, which lists these eight Homekey acquisitions; the bond's final property list should be confirmed."}
-  - {holdings: [the-view-soto], label: "City loan (HHH $4.625M + CDBG $1M)", kind: public_soft_loan, provider: City of Los Angeles, amount: 5625000, date: "2024-02-01", rate: "0.00%", maturity: "2079-02-15", source: audit_2024, quote: "issued a $5,625,000 loan"}
-  - {holdings: [hillhaven-terrace], label: "City loan (HHH $1.85M + CDBG $2M)", kind: public_soft_loan, provider: City of Los Angeles, amount: 3850000, date: "2024-02-01", rate: "0.00%", maturity: "2079-02-15", source: audit_2024, quote: "issued a $3,850,000 loan"}
-  - {holdings: [the-argent-apartments], label: "City loan (HHH $1.65M + CDBG $5M)", kind: public_soft_loan, provider: City of Los Angeles, amount: 6651838, date: "2024-05-01", rate: "1.00%", maturity: "2079-05-16", source: audit_2024, quote: "issued a $6,651,838 loan"}
-  - {holdings: [barbara-ann-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 1790000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Barbara Ann Acquisition $ 1,790,000"}
-  - {holdings: [brittania-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 1700000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Brittania Acquisition 1,700,000"}
-  - {holdings: [glenalbyn-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 2250000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Glenalbyn Acquisition 2,250,000"}
-  - {holdings: [sepulveda-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 1850000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Sepulveda Acquisition 1,850,000"}
-  - {holdings: [wyandotte-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 2500000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Wyandotte Acquisition 2,500,000"}
-  - {holdings: [yosemite-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 3400000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Yosemite Acquisition 3,400,000"}
-  - {holdings: [crescent-court-apartments], label: "CRA/LA residual-receipts loan", kind: public_soft_loan, provider: "CRA/LA (now City of LA)", amount: 1576900, date: "1992-12-23", rate: "3.00%", maturity: "2047-12-23", source: audit_2024, quote: "note amount not to exceed $1,576,900"}
-  - {holdings: [crescent-court-apartments], label: "Permanent mortgage (repaid Oct 2024)", kind: senior_debt, provider: Berkadia, amount: 725000, date: "1994-05-01", maturity: "2024-10-01", source: audit_2024, quote: "principal amount of $725,000"}
-  - {holdings: [owensmouth-gardens], label: "2018 Series A Refunding Bonds, New Vision portfolio (Fannie Mae M.TEB)", kind: bond, provider: "Wells Fargo / JLL / Fannie Mae", amount: 17500000, date: "2018-02-01", rate: "3.98%", maturity: "2038-03-01", source: audit_2024, quote: "2018 Series A Multifamily Housing Refunding", note: "Covers New Vision's portfolio; only Owensmouth is confirmed as a member from available documents."}
-  - {holdings: [bella-vista-apartments, clemson-corbett, laveta-terrace, union-tower, tobias-apartments], label: "Union Portfolio Refunding Bonds 2020 A/B", kind: bond, provider: "MUFG Union Bank", amount: 31170000, date: "2020-05-01", rate: "2.00%-5.00%", maturity: "2044-06-01", source: audit_2024, quote: "2020 Series A and B, in the amount of $31,170,000"}
-  - {holdings: [parthenia-place, martel-apartments], label: "Union Portfolio Bonds 2021 A", kind: bond, provider: "HACLA issuer", amount: 11220000, date: "2021-02-18", rate: "1.75%-4.00%", maturity: "2050-06-01", source: audit_2024, quote: "2021 Series A, in the amount of $11,220,000"}
-  - {holdings: [hq-2600-wilshire], label: "2018 Series A GO Refunding Bonds", kind: bond, provider: "HACLA issuer", amount: 22550000, date: "2018-04-05", rate: "3.00%-4.00%", maturity: "2037-05-10", source: audit_2024, quote: "General Obligation Refunding Bonds in"}
-  - {holdings: [pueblo-del-sol-1], label: "Conduit note Series 2020A", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 31700000, date: "2020-10-01", maturity: "2053-05-01", source: audit_2024, quote: "Sol Phase I) Series 2020A (the “Note”) totaling $31,700,000"}
-  - {holdings: [pueblo-del-sol-2], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 25000000, date: "2021-01-01", source: audit_2024, quote: "$25,000,000, $42,780,000, and"}
-  - {holdings: [jd-sky], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 42780000, date: "2021-01-01", source: audit_2024, quote: "$25,000,000, $42,780,000, and"}
-  - {holdings: [rose-hill-1], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 37346644, date: "2021-01-01", source: audit_2024, quote: "$37,346,644"}
-  - {holdings: [jd-nueva-vida], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 50317500, date: "2023-01-01", source: audit_2024, quote: "$50,317,500 and $61,302,912"}
-  - {holdings: [jd-cypress-view], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 61302912, date: "2023-01-01", source: audit_2024, quote: "$50,317,500 and $61,302,912"}
-  - {holdings: [one-san-pedro-1], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 22500000, date: "2024-01-01", source: audit_2024, quote: "$18.5 million, $22.5 million, $71.2 million and $138.5 million"}
-  - {holdings: [jordan-downs-legacy], label: "$35M Choice Neighborhoods Implementation Grant (Jordan Downs program)", kind: grant, provider: HUD, amount: 35000000, date: "2020-04-01", source: plan_2027, quote: "HACLA was awarded a $35 million Choice Neighborhoods Initiative", note: "Program-level grant across the redevelopment; not allocated to phases here."}
+  - {record: price, holdings: [rosslyn-lofts], label: "Foreclosure purchase", kind: acquisition_price, amount: 10000000.01, date: "2026-05-21", note: "Paid from HACLA's line of credit. The report publishes no sources-and-uses table.", source: boc_rosslyn, quote: "acquired the Property utilizing HACLA's existing Line of Credit for a purchase price of $10,000,000.01"}
+  - {record: authorization, holdings: [emerald-apartments], label: "HUD 223(f) permanent loan (authorized, up to)", kind: senior_debt, provider: HUD-insured lender, amount: 54000000, date: "2026-05-19", status: authorized, source: boc_emerald, quote: "ENTER INTO A HUD 223(F) LOAN IN AN AMOUNT UP TO $54,000,000"}
+  - {record: authorization, holdings: [emerald-apartments], label: "Acquisition Fund equity (authorized, up to)", kind: hacla_equity, provider: HACLA Acquisition Fund, amount: 4000000, date: "2026-05-19", status: authorized, source: boc_emerald, quote: "up to $4,000,000 in equity from the Acquisition Fund"}
+  - {record: instrument, holdings: [clarendon-apartments], label: "Senior Series 2024A bonds", kind: bond, provider: "HACLA issuer", amount: 88695000, date: "2024-12-01", rate: "3.20%-4.55%", maturity: "2062-12-01", source: audit_2024, quote: "with issuance amounts of $88,695,000 and $49,800,000"}
+  - {record: instrument, holdings: [clarendon-apartments], label: "Subordinate Series 2024B bonds", kind: bond, provider: "HACLA issuer", amount: 49800000, date: "2024-12-01", rate: "6.00%", maturity: "2062-12-01", source: audit_2024, quote: "with issuance amounts of $88,695,000 and $49,800,000"}
+  - {record: instrument, holdings: [clarendon-apartments], label: "California Community Foundation loan", kind: subordinate_debt, provider: California Community Foundation, amount: 5000000, date: "2024-12-01", rate: "1.00%", maturity: "2034-12-01", source: audit_2024, quote: "California Community Foundation issued a $5,000,000 loan"}
+  - {record: authorization, holdings: [clarendon-apartments], label: "HACLA capital contribution (authorized, up to)", kind: hacla_equity, provider: HACLA Acquisition Fund, amount: 14000000, date: "2024-11-14", status: authorized, source: boc_clarendon, quote: "a capital contribution by HACLA of up to $14,000,000"}
+  - {record: authorization, holdings: [lafayette-park], label: "Revolving loan (authorized, up to)", kind: line_of_credit, provider: City National Bank, amount: 23400000, date: "2024-03-28", source: boc_lafayette, quote: "REVOLVING LOAN OF UP TO $23,400,000"}
+  - {record: instrument, holdings: [lafayette-park], label: "City service payback loan (CDBG)", kind: public_soft_loan, provider: "City of Los Angeles (CDBG)", amount: 19527031, date: "2024-02-01", rate: "0.00%", maturity: "2047-03-05", source: audit_2024, quote: "issued a $19,527,031 loan"}
+  - {record: price, holdings: [missouri-ave], label: "Purchase price", kind: acquisition_price, amount: 16650000, date: "2025-08-21", status: contract, source: boc_missouri, quote: "$16,650,000"}
+  - {record: award, holdings: [the-maida-apartments], label: "Homekey capital grant", kind: grant, provider: "CA HCD Homekey", amount: 9375000, date: "2023-11-21", source: boc_mclaughlin_sepulveda, quote: "a conditional award of Homekey capital grant funds of $9,375,000"}
+  - {record: award, holdings: [the-collection], label: "Homekey capital grant", kind: grant, provider: "CA HCD Homekey", amount: 7000000, date: "2023-11-21", source: boc_mclaughlin_sepulveda, quote: "conditional award of Homekey capital grant funds of $7,000,000 for the McLaughlin Property"}
+  - {record: authorization, holdings: [the-maida-apartments], label: "City Homekey loan (authorized, up to)", kind: public_soft_loan, provider: City of Los Angeles, amount: 11530462, date: "2024-02-08", status: authorized, source: boc_mclaughlin_sepulveda, quote: "up to $11,530,462 for the Sepulveda Property"}
+  - {record: authorization, holdings: [the-collection], label: "City Homekey loan (authorized, up to)", kind: public_soft_loan, provider: City of Los Angeles, amount: 11530462, date: "2024-02-08", status: authorized, source: boc_mclaughlin_sepulveda, quote: "McLaughlin Property and up to $11,530,462"}
+  - {record: authorization, holdings: [noho-apartments], label: "Authorized acquisition price", kind: acquisition_price, amount: 21000000, date: "2020-09-24", status: authorized, source: boc_mteb, quote: "Angeles for $21,000,000 contingent upon grant funding"}
+  - {record: authorization, holdings: [the-orchid-suites], label: "Authorized acquisition price", kind: acquisition_price, amount: 16000000, date: "2020-10-29", status: authorized, source: boc_mteb, quote: "Angeles for $16,000,000 contingent upon grant funding"}
+  - {record: authorization, holdings: [pico-square], label: "Authorized acquisition price", kind: acquisition_price, amount: 36500000, date: "2021-10-28", status: authorized, source: boc_mteb, quote: "for $36,500,000 in response to the HCD Homekey 2 program"}
+  - {record: authorization, holdings: [laurel-court-apartments], label: "Authorized acquisition price", kind: acquisition_price, amount: 10000000, date: "2021-12-16", status: authorized, source: boc_mteb, quote: "Angeles for $10,000,000 in response to the HCD Homekey 2 program"}
+  - {record: authorization, holdings: [alvarado-lakeview-apartments], label: "Authorized acquisition price", kind: acquisition_price, amount: 30750000, date: "2022-01-11", status: authorized, source: boc_mteb, quote: "Los Angeles for $30,750,000 in response to the HCD Homekey 2 program"}
+  - {record: authorization, holdings: [the-view-soto], label: "Authorized acquisition price", kind: acquisition_price, amount: 36125000, date: "2022-01-27", status: authorized, source: boc_mteb, quote: "$36,125,000 in response to the HCD Homekey 2 program"}
+  - {record: authorization, holdings: [hillhaven-terrace], label: "Authorized acquisition price", kind: acquisition_price, amount: 17750000, date: "2022-01-27", status: authorized, source: boc_mteb, quote: "for $17,750,000 in response to the HCD Homekey 2 program"}
+  - {record: authorization, holdings: [brynhurst-terrace], label: "Authorized acquisition price", kind: acquisition_price, amount: 17340000, date: "2022-02-24", status: authorized, source: boc_mteb, quote: "for $17,340,000 in response to the HCD Homekey 2 program"}
+  - {record: authorization, holdings: [the-argent-apartments], label: "Authorized acquisition price (up to)", kind: acquisition_price, amount: 16600000, date: "2021-08-26", status: authorized, source: boc_lomod_west, quote: "for up to $16,600,000"}
+  - {record: instrument, holdings: [noho-apartments, the-orchid-suites, pico-square, laurel-court-apartments, alvarado-lakeview-apartments, the-view-soto, hillhaven-terrace, brynhurst-terrace], label: "M.TEBS Homekey Portfolio bonds, Series 2024A/B/C", kind: bond, provider: "HACLA issuer (M.TEBS)", amount: 71270000, date: "2024-03-01", rate: "4.51%-4.60%", maturity: "2034-04-01", source: audit_2024, quote: "$54,108,000, $5,191,000, and", note: "Portfolio membership from the Oct 2023 authorization, which lists these eight Homekey acquisitions; the bond's final property list should be confirmed."}
+  - {record: instrument, holdings: [the-view-soto], label: "City loan (HHH $4.625M + CDBG $1M)", kind: public_soft_loan, provider: City of Los Angeles, amount: 5625000, date: "2024-02-01", rate: "0.00%", maturity: "2079-02-15", source: audit_2024, quote: "issued a $5,625,000 loan"}
+  - {record: instrument, holdings: [hillhaven-terrace], label: "City loan (HHH $1.85M + CDBG $2M)", kind: public_soft_loan, provider: City of Los Angeles, amount: 3850000, date: "2024-02-01", rate: "0.00%", maturity: "2079-02-15", source: audit_2024, quote: "issued a $3,850,000 loan"}
+  - {record: instrument, holdings: [the-argent-apartments], label: "City loan (HHH $1.65M + CDBG $5M)", kind: public_soft_loan, provider: City of Los Angeles, amount: 6651838, date: "2024-05-01", rate: "1.00%", maturity: "2079-05-16", source: audit_2024, quote: "issued a $6,651,838 loan"}
+  - {record: instrument, holdings: [barbara-ann-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 1790000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Barbara Ann Acquisition $ 1,790,000"}
+  - {record: instrument, holdings: [brittania-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 1700000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Brittania Acquisition 1,700,000"}
+  - {record: instrument, holdings: [glenalbyn-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 2250000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Glenalbyn Acquisition 2,250,000"}
+  - {record: instrument, holdings: [sepulveda-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 1850000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Sepulveda Acquisition 1,850,000"}
+  - {record: instrument, holdings: [wyandotte-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 2500000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Wyandotte Acquisition 2,500,000"}
+  - {record: instrument, holdings: [yosemite-apartments], label: "CalHFA acquisition note", kind: senior_debt, provider: CalHFA, amount: 3400000, date: "1995-02-07", rate: "7.25%", maturity: "2025-03-01", source: audit_2024, quote: "Yosemite Acquisition 3,400,000"}
+  - {record: instrument, holdings: [crescent-court-apartments], label: "CRA/LA residual-receipts loan", kind: public_soft_loan, provider: "CRA/LA (now City of LA)", amount: 1576900, date: "1992-12-23", rate: "3.00%", maturity: "2047-12-23", source: audit_2024, quote: "note amount not to exceed $1,576,900"}
+  - {record: instrument, holdings: [crescent-court-apartments], label: "Permanent mortgage (repaid Oct 2024)", kind: senior_debt, provider: Berkadia, amount: 725000, date: "1994-05-01", maturity: "2024-10-01", source: audit_2024, quote: "principal amount of $725,000"}
+  - {record: instrument, holdings: [owensmouth-gardens], label: "2018 Series A Refunding Bonds, New Vision portfolio (Fannie Mae M.TEB)", kind: bond, provider: "Wells Fargo / JLL / Fannie Mae", amount: 17500000, date: "2018-02-01", rate: "3.98%", maturity: "2038-03-01", source: audit_2024, quote: "2018 Series A Multifamily Housing Refunding", note: "Covers New Vision's portfolio; only Owensmouth is confirmed as a member from available documents."}
+  - {record: instrument, holdings: [bella-vista-apartments, clemson-corbett, laveta-terrace, union-tower, tobias-apartments], label: "Union Portfolio Refunding Bonds 2020 A/B", kind: bond, provider: "MUFG Union Bank", amount: 31170000, date: "2020-05-01", rate: "2.00%-5.00%", maturity: "2044-06-01", source: audit_2024, quote: "2020 Series A and B, in the amount of $31,170,000"}
+  - {record: instrument, holdings: [parthenia-place, martel-apartments], label: "Union Portfolio Bonds 2021 A", kind: bond, provider: "HACLA issuer", amount: 11220000, date: "2021-02-18", rate: "1.75%-4.00%", maturity: "2050-06-01", source: audit_2024, quote: "2021 Series A, in the amount of $11,220,000"}
+  - {record: instrument, holdings: [hq-2600-wilshire], label: "2018 Series A GO Refunding Bonds", kind: bond, provider: "HACLA issuer", amount: 22550000, date: "2018-04-05", rate: "3.00%-4.00%", maturity: "2037-05-10", source: audit_2024, quote: "General Obligation Refunding Bonds in"}
+  - {record: instrument, holdings: [pueblo-del-sol-1], label: "Conduit note Series 2020A", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 31700000, date: "2020-10-01", maturity: "2053-05-01", source: audit_2024, quote: "Sol Phase I) Series 2020A (the “Note”) totaling $31,700,000"}
+  - {record: instrument, holdings: [pueblo-del-sol-2], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 25000000, date: "2021-01-01", source: audit_2024, quote: "$25,000,000, $42,780,000, and"}
+  - {record: instrument, holdings: [jd-sky], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 42780000, date: "2021-01-01", source: audit_2024, quote: "$25,000,000, $42,780,000, and"}
+  - {record: instrument, holdings: [rose-hill-1], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 37346644, date: "2021-01-01", source: audit_2024, quote: "$37,346,644"}
+  - {record: instrument, holdings: [jd-nueva-vida], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 50317500, date: "2023-01-01", source: audit_2024, quote: "$50,317,500 and $61,302,912"}
+  - {record: instrument, holdings: [jd-cypress-view], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 61302912, date: "2023-01-01", source: audit_2024, quote: "$50,317,500 and $61,302,912"}
+  - {record: instrument, holdings: [one-san-pedro-1], label: "Conduit note", kind: conduit_bond, provider: "HACLA conduit issuer", amount: 22500000, date: "2024-01-01", source: audit_2024, quote: "$18.5 million, $22.5 million, $71.2 million and $138.5 million"}
+  - {record: award, holdings: [jordan-downs-legacy], label: "$35M Choice Neighborhoods Implementation Grant (Jordan Downs program)", kind: grant, provider: HUD, amount: 35000000, date: "2020-04-01", source: plan_2027, quote: "HACLA was awarded a $35 million Choice Neighborhoods Initiative", note: "Program-level grant across the redevelopment; not allocated to phases here."}
 
 # Portfolio-wide facilities not attributable to named properties.
 facilities:
-  - {label: "City National Bank revolving line of credit", kind: line_of_credit, provider: "City National Bank / CN Financing", amount: 215000000, date: "2024-12-27", maturity: "2028-12-18", note: "Used for acquisitions; balance $75,759,250 at Dec 31, 2024.", source: audit_2024, quote: "further increased the LOC to $215,000,000"}
-  - {label: "Acquisition Equity Fund", kind: hacla_equity, provider: "Los Angeles LOMOD, Inc. reserves", amount: 30000000, date: "2024-04-11", source: acq_fund, quote: "RESOLUTION AUTHORIZING AN ACQUISITION EQUITY FUND OF $30,000,000"}
-  - {label: "Faircloth Transition Fund", kind: hacla_equity, provider: "Los Angeles LOMOD, Inc. reserves", amount: 3000000, date: "2024-04-11", source: acq_fund, quote: "FAIRCLOTH"}
-  - {label: "JPMorgan Chase note, Series 2007 (properties not named)", kind: bond, provider: JPMorgan Chase, amount: 18024000, date: "2007-01-11", rate: "4.99%", maturity: "2037-01-01", note: "Allocated among 'certain properties'; balance $10,491,496 at Dec 31, 2024.", source: audit_2024, quote: "$18,024,000 of Multifamily Housing Revenue and"}
+  - {record: facility, label: "City National Bank revolving line of credit", kind: line_of_credit, provider: "City National Bank / CN Financing", amount: 215000000, date: "2024-12-27", maturity: "2028-12-18", note: "Used for acquisitions; balance $75,759,250 at Dec 31, 2024.", source: audit_2024, quote: "further increased the LOC to $215,000,000"}
+  - {record: facility, label: "Acquisition Equity Fund", kind: hacla_equity, provider: "Los Angeles LOMOD, Inc. reserves", amount: 30000000, date: "2024-04-11", source: acq_fund, quote: "RESOLUTION AUTHORIZING AN ACQUISITION EQUITY FUND OF $30,000,000"}
+  - {record: facility, label: "Faircloth Transition Fund", kind: hacla_equity, provider: "Los Angeles LOMOD, Inc. reserves", amount: 3000000, date: "2024-04-11", source: acq_fund, quote: "FAIRCLOTH"}
+  - {record: facility, label: "JPMorgan Chase note, Series 2007 (properties not named)", kind: bond, provider: JPMorgan Chase, amount: 18024000, date: "2007-01-11", rate: "4.99%", maturity: "2037-01-01", note: "Allocated among 'certain properties'; balance $10,491,496 at Dec 31, 2024.", source: audit_2024, quote: "$18,024,000 of Multifamily Housing Revenue and"}
 
 # restriction_type: covenant | regulatory_agreement | statutory | city_covenant | planned_covenant
 ami:

@@ -27,7 +27,7 @@ def test_foreign_keys_hold(con):
 
 
 def test_every_fact_has_a_source(con):
-    for table in ("holdings", "roles", "financing", "ami_restrictions", "events", "notes"):
+    for table in ("holdings", "roles", "financing", "capital_stacks", "ami_restrictions", "events", "notes"):
         assert con.execute(f"SELECT COUNT(*) FROM {table} WHERE source_id IS NULL OR source_id = ''").fetchone()[0] == 0, table
 
 
@@ -38,13 +38,69 @@ def test_source_urls_are_official_or_public_records(con):
 
 
 def test_document_text_facts_carry_quote(con):
-    for table in ("roles", "financing", "ami_restrictions", "events", "notes"):
+    for table in ("roles", "financing", "capital_stacks", "ami_restrictions", "events", "notes"):
         assert con.execute(f"SELECT COUNT(*) FROM {table} WHERE evidence = 'document_text' AND (quote IS NULL OR quote = '')").fetchone()[0] == 0, table
 
 
 def test_lihtc_stacks_reconcile_to_staff_reports(con):
     assert con.execute("SELECT COUNT(*) FROM ctcac_reports").fetchone()[0] == 17
     assert con.execute("SELECT app FROM ctcac_reports WHERE permanent_total IS NULL OR permanent_total <> permanent_sum").fetchall() == []
+
+
+def test_every_capital_stack_balances(con):
+    """A capital stack is a sources-and-uses table: both sides must sum to the same total. CTCAC tables may be off by
+    the staff report's own $1-2 rounding; curated tables must match exactly."""
+    rows = con.execute("""SELECT s.id, s.total, s.uses_total, s.ctcac_app,
+                          (SELECT SUM(amount) FROM stack_lines WHERE stack_id = s.id AND side = 'source'),
+                          (SELECT SUM(amount) FROM stack_lines WHERE stack_id = s.id AND side = 'use'),
+                          (SELECT COUNT(*) FROM stack_lines WHERE stack_id = s.id AND side = 'use') FROM capital_stacks s""").fetchall()
+    assert len(rows) >= 40
+    for sid, total, uses_total, app, src, use, n_uses in rows:
+        assert n_uses, f"{sid} has no uses side"
+        assert round(src, 2) == round(total, 2), sid
+        assert abs(use - uses_total) <= (2 if app else 0), sid
+        assert abs(src - use) <= (2 if app else 0), sid
+
+
+def test_stack_sides_use_their_own_vocabulary(con):
+    """Expenditures must never appear as a source of funds, nor funding types as a use."""
+    use_kinds = {"acquisition", "hard_costs", "soft_costs", "financing_costs", "reserves", "developer_fee", "loan_payoff", "loan_assumption", "commercial"}
+    src_kinds = {k for (k,) in con.execute("SELECT DISTINCT kind FROM stack_lines WHERE side = 'source'")}
+    assert not src_kinds & use_kinds, src_kinds & use_kinds
+    assert {k for (k,) in con.execute("SELECT DISTINCT kind FROM stack_lines WHERE side = 'use'")} <= use_kinds | {"other"}
+
+
+def test_has_capital_stack_means_a_real_stack(con):
+    flagged = {h for (h,) in con.execute("SELECT id FROM holdings WHERE has_capital_stack = 1")}
+    assert flagged == {h for (h,) in con.execute("SELECT DISTINCT holding_id FROM stack_holdings")}
+    assert "rosslyn-lofts" not in flagged  # only a purchase price is published
+
+
+def test_emerald_stacks_are_the_published_tables(db):
+    st = {s["id"]: s for s in db.capital_stack("emerald-apartments")}
+    perm = st["emerald-permanent"]
+    assert perm["page"] == 4 and perm["total"] == 55915561
+    assert [(ln["label"], ln["amount"]) for ln in perm["sources"]] == [("223f Bond Proceeds", 53280000), ("Faircloth Transition Fund", 1247316), ("Owner Capital Contribution (HACLA)", 1388245)]
+    assert len(perm["uses"]) == 7
+    acq = st["emerald-acquisition"]
+    assert acq["page"] == 2 and acq["status"] == "closed" and [ln["amount"] for ln in acq["sources"]] == [51470000, 906358]
+    # Authorizations stay out of the stack.
+    assert {f["record"] for f in db.holding("emerald-apartments")["financing"]} == {"authorization"}
+
+
+def test_ctcac_stack_has_both_phases_and_cost_summary(db):
+    stacks = db.capital_stack("alveare-parkview")
+    assert [s["phase"] for s in stacks] == ["construction", "permanent"]
+    perm = stacks[1]
+    assert perm["total"] == 103444506 and perm["uses_sum"] == 103444506
+    assert {ln["label"] for ln in perm["uses"]} >= {"Land and Acquisition", "Construction Costs", "Developer Fee"}
+    ula = next(ln for ln in perm["sources"] if ln["label"] == "City of LA: ULA")
+    assert ula["kind"] == "public_funds" and "United to House LA" in ula["note"]
+
+
+def test_other_financial_records_are_typed(con):
+    assert con.execute("SELECT COUNT(*) FROM financing WHERE record IS NULL").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM financing WHERE status = 'authorized' AND record <> 'authorization'").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("entity,props,units", [("hoc", 7, 550), ("s8-lomods", 7, 35), ("lafayette-cc", 1, 120), ("housing-pathways", 1, 335), ("maida-sepulveda", 1, 36), ("mclaughlin-village", 1, 26)])
@@ -62,7 +118,11 @@ def test_clarendon_full_record(db):
     h = db.holding("clarendon-apartments")
     assert {a["ami_pct"]: a["units"] for a in h["ami"] if a["restriction_type"] == "covenant"} == {30: 24, 50: 42, 80: 46, 120: 133, 150: 88}
     assert h["owner_name"] == "Housing Pathways, Inc."
-    assert any(f["amount"] == 141900000 for f in h["financing"])
+    (stack,) = h["stacks"]
+    assert (stack["total"], stack["page"], stack["evidence"]) == (153357294, 6, "document_image")
+    assert [ln["amount"] for ln in stack["sources"]] == [95000000, 39357294, 5000000, 14000000]
+    assert any(ln["label"] == "Project Fund - Acquisition" and ln["amount"] == 141900000 for ln in stack["uses"])
+    assert {f["label"] for f in h["financing"] if f["record"] == "instrument"} >= {"Senior Series 2024A bonds", "Subordinate Series 2024B bonds"}
     assert h["acquired_date"] == "2024-12-23"
     assert h["sources"]
 

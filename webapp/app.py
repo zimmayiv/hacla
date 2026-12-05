@@ -5,7 +5,7 @@ import io
 from flask import Flask, Response, abort, jsonify, render_template, request
 
 from hacla_db import HoldingsDB, QueryError, person_slug
-from hacla_db.query import EVIDENCE_LABELS, RELATIONSHIP_LABELS
+from hacla_db.query import EVIDENCE_LABELS, KIND_LABELS, RELATIONSHIP_LABELS
 
 API_FILTERS = ("q", "relationship", "status", "program", "entity", "city", "zip", "manager", "ownership_status", "council_district", "min_units", "max_units", "built_after", "built_before", "acquired_after", "acquired_before", "ami_at_most")
 CSV_FIELDS = ["id", "name", "relationship", "status", "total_units", "low_income_units", "address", "city", "zip", "lat", "lon", "council_district", "year_built", "acquired_date", "owner_name", "ownership_status", "manager", "programs", "deepest_ami"]
@@ -21,7 +21,11 @@ def create_app(db_path=None):
 
     @app.template_filter("label")
     def label(v):
-        return RELATIONSHIP_LABELS.get(v) or str(v or "").replace("_", " ")
+        return RELATIONSHIP_LABELS.get(v) or KIND_LABELS.get(v) or str(v or "").replace("_", " ")
+
+    @app.template_filter("pct")
+    def pct(v):
+        return "" if v is None else (f"{v:.1%}" if v >= 0.001 else "<0.1%")
 
     app.template_filter("slug")(person_slug)
     built_on = db.built_on()
@@ -49,7 +53,7 @@ def create_app(db_path=None):
         h = db.holding(holding_id)
         if not h:
             abort(404)
-        return render_template("holding.html", h=h)
+        return render_template("holding.html", h=h, stack_groups=db.stack_groups(h["stacks"]), financing_groups=db.financing_groups(h["financing"]))
 
     @app.route("/entities/")
     def entities():

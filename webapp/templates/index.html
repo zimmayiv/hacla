@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block body %}
 <h1>Housing holdings</h1>
-<p class="lede">{{ stats.holdings }} holdings. Published facts carry a link to the source. Coverage: location {{ stats.with_location }}, year built {{ stats.with_year }}, acquisition or first-availability date {{ stats.with_acquired }}, capital stack {{ stats.with_stack }}, AMI tiers {{ stats.with_ami }}. Owner documented for {{ stats.owner_documented }}, inferred for {{ stats.owner_inferred }}, not stated for {{ stats.owner_not_itemized }}.</p>
+<p class="lede">{{ stats.holdings }} holdings. Published facts carry a link to the source. Coverage: location {{ stats.with_location }}, year built {{ stats.with_year }}, acquisition or first-availability date {{ stats.with_acquired }}, published sources-and-uses table (capital stack) {{ stats.with_stack }}, AMI tiers {{ stats.with_ami }}. Owner documented for {{ stats.owner_documented }}, inferred for {{ stats.owner_inferred }}, not stated for {{ stats.owner_not_itemized }}.</p>
 <form id="filters" class="filters" hidden>
 <label class="wide">Search<input name="q" type="search" placeholder="Name, address, owner, manager"></label>
 <label>Relationship<select name="relationship"><option value="">All housing</option>{% for f in facets.relationship %}<option value="{{ f.value }}">{{ f.value|label }} ({{ f.n }})</option>{% endfor %}</select></label>

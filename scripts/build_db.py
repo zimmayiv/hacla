@@ -177,21 +177,136 @@ def load_public_housing(H, merged, facts):
     return hud_block
 
 
+SOURCE_KINDS = {"senior_debt", "bond", "subordinate_debt", "line_of_credit", "public_funds", "grant", "hacla_funds", "hacla_equity", "seller_loan",
+                "tax_credit_equity", "sponsor_equity", "deferred_fee", "deferred_cost", "operating_income", "existing_reserves", "other"}
+USE_KINDS = {"acquisition", "hard_costs", "soft_costs", "financing_costs", "reserves", "developer_fee", "loan_payoff", "loan_assumption", "commercial", "other"}
+RECORDS = {"instrument", "award", "price", "authorization", "facility"}
+STACKS = []  # capital stacks: one published sources-and-uses table each
+
+
 def classify(source):
+    """Funding type of one line of a CTCAC staff report's financing table. Order matters: the first match wins."""
     s = source.lower()
-    if "tax credit equity" in s or "existing tax credit" in s:
+    if "tax credit equity" in s:
         return "tax_credit_equity"
-    if "deferred developer" in s or "deferred" in s or "developer fee" in s:
+    if "developer fee" in s or "developer cost" in s:
         return "deferred_fee"
+    if re.search(r"deferred|accrued interest", s):
+        return "deferred_cost"
+    if re.search(r"income from operations|\bnoi\b|net operating income", s):
+        return "operating_income"
+    if "reserve" in s:
+        return "existing_reserves"
+    if "seller carryback" in s:
+        return "seller_loan"
     if re.match(r"hacla", s):
-        return "hacla_loan"
-    if re.search(r"general partner|nonprofit equity|capital contribution|\bequity\b", s):
-        return "other_equity"
-    if re.search(r"hcd|mhp|ahsc|iig|cni|calhfa|hhh|lahd|lacda|city of los angeles|hcid|mips|hud|cdbg|ula|tcc|homekey|cra|soft|prop", s):
-        return "public_soft_loan"
-    if re.search(r"tax.?exempt|taxable|bank|chase|citi|wells|u\.?s\.? bank|pnc|jpm|freddie|fannie|berkadia|pacific western|keybank|lender|perm|bond|loan|r4|mortgage", s):
+        return "hacla_funds"
+    if re.search(r"general partner|\bm?gp equity|nonprofit equity", s):
+        return "sponsor_equity"
+    if re.search(r"hcd|mhp|ahsc|iig|\bcni\b|choice neighborhood|calhfa|hhh|lahd|lacda|city of l|hcid|cdbg|\bula\b|tcc|homekey|\bcra\b|clean california|united to house|ahtf", s):
+        return "public_funds"
+    if re.search(r"bank|chase|citi|wells|greystone|berkadia|ccrc|tranche|tax.?exempt|taxable|perm loan|construction loan", s):
         return "senior_debt"
     return "other"
+
+
+COST_KINDS = {"land and acquisition": "acquisition", "construction costs": "hard_costs", "rehabilitation costs": "hard_costs",
+              "construction hard cost contingency": "hard_costs", "construction contingency": "hard_costs", "soft cost contingency": "soft_costs", "relocation": "soft_costs",
+              "architectural/engineering": "soft_costs", "const. interest, perm. financing": "financing_costs", "legal fees": "soft_costs",
+              "reserves": "reserves", "other costs": "soft_costs", "developer fee": "developer_fee", "commercial costs": "commercial"}
+FOOTNOTE_MARK = re.compile(r"[¹²³⁴⁵]+|\s*\*{2,}$")
+
+
+def staff_report_extras(rel):
+    """Project Cost Summary (the uses side) and table footnotes from a CTCAC staff report's text."""
+    raw = open(os.path.join(RAW, rel), errors="ignore").read()
+    parts = re.split(r"#### PAGE (\d+)\n", raw)
+    numbered = [(int(parts[i]), line.strip()) for i in range(1, len(parts) - 1, 2) for line in parts[i + 1].splitlines()]
+    uses, total, page = [], None, None
+    for pg, line in numbered:
+        if line.startswith("Project Cost Summary at Application"):
+            page = pg
+            continue
+        m = page and re.match(r"^(.+?)\s+\$([\d,]+)$", line)
+        if not m:
+            continue
+        label, amount = m.group(1), int(m.group(2).replace(",", ""))
+        if label == "Total":
+            total = amount
+            break
+        if label.lower() not in COST_KINDS:
+            errors.append(f"{rel}: unknown cost line {label!r}")
+        elif amount:
+            uses.append({"label": label, "kind": COST_KINDS[label.lower()], "amount": amount})
+    if total is None:
+        errors.append(f"{rel}: no Project Cost Summary total found")
+    notes = {}
+    for mark, text in re.findall(r"^([¹²³⁴⁵]+|\*{2,})\s*(\S.*)$", raw, re.M):
+        notes.setdefault(mark, text.strip())
+    # A superscript flattened to a plain digit ("HACLA - CNI1", footnote "1Choice ...") just below the table.
+    for blk in re.findall(r"^\*Less[^\n]*\n((?:\d[A-Z][^\n]*\n?){1,3})", raw, re.M):
+        for mark, text in re.findall(r"^(\d)([A-Z].*)$", blk, re.M):
+            notes.setdefault("#" + mark, text.strip())
+    return uses, total, page, notes
+
+
+def footnoted(label, notes):
+    """Strip footnote marks from a table label and return (label, footnote text)."""
+    marks = [m.strip() for m in FOOTNOTE_MARK.findall(label)]
+    clean = re.sub(r"\s+:", ":", re.sub(r"\s+", " ", FOOTNOTE_MARK.sub(" ", label))).strip()
+    flat = re.search(r"(?<=[A-Za-z])(\d)$", clean)
+    if flat and "#" + flat.group(1) in notes:
+        marks.append("#" + flat.group(1))
+        clean = clean[:-1]
+    clean = clean.replace("Contribut ion", "Contribution")  # PDF text split
+    return clean, "; ".join(notes[m] for m in marks if m in notes) or None
+
+
+def iso_date(s):
+    try:
+        return dt.datetime.strptime(s, "%B %d, %Y").date().isoformat()
+    except (TypeError, ValueError):
+        return s
+
+
+def amount_on_page(sid, page, amount):
+    """True if the amount is printed on that page of the source text (tolerating PDF spaces inside numbers)."""
+    LIB._load(sid)
+    text = dict(LIB.pages[sid]).get(page) or ""
+    s = f"{amount:,.2f}".rstrip("0").rstrip(".")
+    pat = rf"(?<![\d,.]){re.escape(s)}(?![\d,]|\.\d)"
+    # Some PDF text layers split numbers ("1 6,550,000"); try a repaired copy only if the plain text has no match.
+    return bool(re.search(pat, text) or re.search(pat, re.sub(r"(?<![\d,])(\d{1,2}) (\d{0,2},\d{3})", r"\1\2", text)))
+
+
+def add_stack(s, where):
+    """Validate a capital stack: kinds known, both sides sum to the total, holdings exist (checked later)."""
+    for side, kinds in (("source", SOURCE_KINDS), ("use", USE_KINDS)):
+        for ln in s["lines"]:
+            if ln["side"] == side and ln["kind"] not in kinds:
+                errors.append(f"{where}: unknown {side} kind {ln['kind']!r} for {ln['label']!r}")
+    src = round(sum(ln["amount"] for ln in s["lines"] if ln["side"] == "source"), 2)
+    use = round(sum(ln["amount"] for ln in s["lines"] if ln["side"] == "use"), 2)
+    if src != round(s["total"], 2):
+        errors.append(f"{where}: sources sum to {src:,.2f}, table total is {s['total']:,.2f}")
+    if s.get("uses_total") is not None and abs(use - round(s["uses_total"], 2)) > s.get("rounding", 0):
+        errors.append(f"{where}: uses sum to {use:,.2f}, table total is {s['uses_total']:,.2f}")
+    STACKS.append(s)
+
+
+def load_curated_stacks(facts):
+    for s in facts.get("capital_stacks", []):
+        where = f"stack {s['id']}"
+        sid, hit, quote, ev = LIB.check(s, where)
+        page = s.get("page") or hit
+        lines = [{"side": "source", **ln} for ln in s["sources"]] + [{"side": "use", **ln} for ln in s["uses"]]
+        if ev == TEXT_EVIDENCE:
+            for ln in lines:
+                if not amount_on_page(sid, page, ln["amount"]):
+                    errors.append(f"{where}: {ln['label']!r} amount {ln['amount']:,} not found on p.{page} of {sid}")
+        add_stack({"id": s["id"], "holdings": s["holdings"], "label": s["label"], "phase": s["phase"], "status": s["status"], "as_of": s.get("as_of"),
+                   "total": s["total"], "uses_total": s["total"], "scope": s.get("scope"), "note": s.get("note"), "ctcac_app": None,
+                   "source": sid, "page": page, "quote": quote, "evidence": ev, "lines": lines}, where)
 
 
 def load_ctcac(H, facts, hud_block):
@@ -256,14 +371,36 @@ def load_ctcac(H, facts, hud_block):
                     h["roles"].append({"entity_name": rpt["bond_issuer"], "role": "bond_issuer", "source": src, "note": app})
                 if rpt["ami"]:
                     amis = [(a["ami_pct"], a["units"]) for a in rpt["ami"]]
-                total = None
+                total = next((f["amount"] for f in rpt["financing"] if f["source"] == "TOTAL"), None)
+                uses, uses_total, cost_page, notes = staff_report_extras(f"ctcac/staff_txt/{short}.txt")
+                if uses_total != total:
+                    errors.append(f"{app}: project cost total {uses_total} differs from permanent sources total {total}")
+                use_lines = [{"side": "use", **u} for u in uses]
+                usum = sum(u["amount"] for u in uses)
+                use_note = "" if usum == uses_total else f" The cost lines add to ${usum:,}, ${abs(usum - uses_total)} {'under' if usum < uses_total else 'over'} the printed total, a rounding difference in the staff report."
                 perm_sum = 0
-                for f in rpt["financing"]:
-                    if f["source"] == "TOTAL":
-                        total = f["amount"]
-                        continue
-                    perm_sum += f["amount"] if f["phase"] == "permanent" else 0
-                    h["financing"].append({"label": f["source"], "kind": classify(f["source"]), "amount": f["amount"], "phase": f["phase"], "stack": app, "date": rpt["report_date"], "source": src, "page": f["page"], "evidence": "structured_data"})
+                for phase in ("construction", "permanent"):
+                    rows = [f for f in rpt["financing"] if f["phase"] == phase and f["source"] != "TOTAL"]
+                    lines = []
+                    for f in rows:
+                        label, note = footnoted(f["source"], notes)
+                        lines.append({"side": "source", "label": label, "kind": classify(label), "amount": f["amount"], "note": note})
+                    ssum = sum(ln["amount"] for ln in lines)
+                    note = f"Uses are the staff report's Project Cost Summary at Application (p. {cost_page}). Figures are the applicant's estimates at credit reservation." + use_note
+                    if phase == "permanent":
+                        perm_sum = ssum
+                        stack_total = total
+                    else:
+                        # The staff report prints no construction total; its column can differ from the project cost by rounding.
+                        stack_total = ssum
+                        if abs(ssum - uses_total) > 2:
+                            errors.append(f"{app}: construction sources {ssum} vs project cost {uses_total}")
+                        elif ssum != uses_total:
+                            note += f" The construction sources add to ${ssum:,}, ${abs(ssum - uses_total)} {'under' if ssum < uses_total else 'over'} the project cost total, a rounding difference in the staff report."
+                    add_stack({"id": f"{app.lower()}-{phase}", "holdings": [h["id"]], "label": f"{phase.capitalize()} financing", "phase": phase, "status": "projected",
+                               "as_of": iso_date(rpt["report_date"]), "total": stack_total, "uses_total": uses_total,
+                               "scope": None, "note": note, "ctcac_app": app, "source": src, "page": rows[0]["page"] if rows else None, "quote": None,
+                               "evidence": "structured_data", "rounding": 2, "lines": lines + [dict(u) for u in use_lines]}, f"stack {app} {phase}")
                 reports_out.append({"app": app, "holding_id": h["id"], "report_date": rpt["report_date"], "permanent_total": total, "permanent_sum": perm_sum, "source_id": src})
             for pct, units in amis:
                 h["ami"].append({"ami_pct": pct, "units": units, "type": "lihtc_regulatory", "source": src, "note": app, "evidence": "structured_data"})
@@ -455,20 +592,24 @@ def main():
         return
     enrich_sites(H)
 
+    load_curated_stacks(facts)
+    ids = Counter(s["id"] for s in STACKS)
+    errors.extend(f"duplicate stack id {i}" for i, n in ids.items() if n > 1)
+    for s in STACKS:
+        errors.extend(f"stack {s['id']}: unknown holding {hid}" for hid in s["holdings"] if hid not in H)
     fin_rows = []
     for f in facts["financing"]:
         sid, page, quote, ev = LIB.check(f, f"financing {f['label']}")
+        if f.get("record") not in RECORDS - {"facility"}:
+            errors.append(f"financing {f['label']}: record must be one of {sorted(RECORDS - {'facility'})}")
         for hid in f["holdings"]:
             if hid not in H:
                 errors.append(f"financing {f['label']}: unknown holding {hid}")
-        fin_rows.append(({"label": f["label"], "kind": f["kind"], "provider": f.get("provider"), "amount": f.get("amount"), "phase": None, "stack": None, "date": str(f.get("date")) if f.get("date") else None, "rate": f.get("rate"), "maturity": f.get("maturity"), "status": f.get("status"), "is_portfolio": int(len(f["holdings"]) > 1), "note": f.get("note"), "source": sid, "page": page, "quote": quote, "evidence": ev}, f["holdings"]))
+        fin_rows.append(({"record": f.get("record"), "label": f["label"], "kind": f["kind"], "provider": f.get("provider"), "amount": f.get("amount"), "date": str(f.get("date")) if f.get("date") else None, "rate": f.get("rate"), "maturity": f.get("maturity"), "status": f.get("status"), "is_portfolio": int(len(f["holdings"]) > 1), "note": f.get("note"), "source": sid, "page": page, "quote": quote, "evidence": ev}, f["holdings"]))
     for f in facts["facilities"]:
         sid, page, quote, ev = LIB.check(f, f"facility {f['label']}")
-        fin_rows.append(({"label": f["label"], "kind": f["kind"], "provider": f.get("provider"), "amount": f.get("amount"), "phase": None, "stack": None, "date": str(f.get("date")), "rate": f.get("rate"), "maturity": f.get("maturity"), "status": None, "is_portfolio": 1, "note": f.get("note"), "source": sid, "page": page, "quote": quote, "evidence": ev}, []))
-    for h in H.values():
-        for f in h["financing"]:
-            fin_rows.append(({**{k: None for k in ("provider", "rate", "maturity", "status", "note", "quote")}, "is_portfolio": 0, **f}, [h["id"]]))
-    has_stack = {hid for _, hs in fin_rows for hid in hs}
+        fin_rows.append(({"record": "facility", "label": f["label"], "kind": f["kind"], "provider": f.get("provider"), "amount": f.get("amount"), "date": str(f.get("date")), "rate": f.get("rate"), "maturity": f.get("maturity"), "status": None, "is_portfolio": 1, "note": f.get("note"), "source": sid, "page": page, "quote": quote, "evidence": ev}, []))
+    has_stack = {hid for s in STACKS for hid in s["holdings"]}
     assign_by_elimination(H, facts)
     derive(H, E)
     seats, info, comm = load_governance(gov, E)
@@ -525,9 +666,16 @@ def main():
         if h.get("stats"):
             st = h["stats"]
             con.execute("INSERT INTO resident_stats VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (h["id"], st["occupied"], st["pct_occupied"], st["avg_household_income"], st["pct_under_30_ami"], st["pct_under_50_ami"], st["pct_under_80_ami"], st["avg_tenant_rent"], st["avg_people_per_unit"], st["pct_age_62_plus"], st["pct_disabled"], st["as_of"], "hud_dev"))
+    for s in STACKS:
+        con.execute("INSERT INTO capital_stacks (id,label,phase,status,as_of,total,uses_total,scope,note,ctcac_app,source_id,page,quote,evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (s["id"], s["label"], s["phase"], s["status"], s["as_of"], s["total"], s["uses_total"], s["scope"], s["note"], s["ctcac_app"], s["source"], s["page"], s["quote"], s["evidence"]))
+        con.executemany("INSERT INTO stack_holdings VALUES (?,?)", [(s["id"], hid) for hid in s["holdings"]])
+        for side in ("source", "use"):
+            con.executemany("INSERT INTO stack_lines (stack_id,side,position,label,kind,provider,amount,note) VALUES (?,?,?,?,?,?,?,?)",
+                            [(s["id"], side, i, ln["label"], ln["kind"], ln.get("provider"), ln["amount"], ln.get("note")) for i, ln in enumerate(x for x in s["lines"] if x["side"] == side)])
     for f, hs in fin_rows:
-        cur = con.execute("INSERT INTO financing (label,kind,provider,amount,phase,stack,date,rate,maturity,status,is_portfolio,note,source_id,page,quote,evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                          (f["label"], f["kind"], f.get("provider"), f.get("amount"), f.get("phase"), f.get("stack"), f.get("date"), f.get("rate"), f.get("maturity"), f.get("status"), f["is_portfolio"], f.get("note"), f["source"], f.get("page"), f.get("quote"), f.get("evidence") or "structured_data"))
+        cur = con.execute("INSERT INTO financing (record,label,kind,provider,amount,date,rate,maturity,status,is_portfolio,note,source_id,page,quote,evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (f["record"], f["label"], f["kind"], f.get("provider"), f.get("amount"), f.get("date"), f.get("rate"), f.get("maturity"), f.get("status"), f["is_portfolio"], f.get("note"), f["source"], f.get("page"), f.get("quote"), f.get("evidence") or "structured_data"))
         con.executemany("INSERT INTO financing_holdings VALUES (?,?)", [(cur.lastrowid, hid) for hid in hs])
     con.execute("INSERT INTO meta VALUES ('built_on', ?)", (dt.date.today().isoformat(),))
     con.executemany("INSERT INTO people VALUES (?,?)", list(gov["people"].items()))
@@ -551,6 +699,9 @@ def main():
         print(" recon", row)
     bad = con.execute("SELECT app,permanent_total,permanent_sum FROM ctcac_reports WHERE permanent_total<>permanent_sum").fetchall()
     print("stack mismatches", bad)
+    print("capital stacks", con.execute("SELECT phase, status, COUNT(*) FROM capital_stacks GROUP BY 1, 2").fetchall(),
+          "holdings with a stack", con.execute("SELECT COUNT(DISTINCT holding_id) FROM stack_holdings").fetchone()[0],
+          "other financial records", con.execute("SELECT record, COUNT(*) FROM financing GROUP BY 1").fetchall())
     print("seats", con.execute("SELECT status,COUNT(*) FROM board_seats GROUP BY 1").fetchall(), "entities with seats", con.execute("SELECT COUNT(DISTINCT entity_id) FROM board_seats").fetchone()[0])
     print("issues", con.execute("SELECT COUNT(*) FROM data_issues").fetchone()[0], "sources", len(LIB.sources))
 
